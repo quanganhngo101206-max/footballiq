@@ -3,6 +3,7 @@ package com.footballiq.home.service;
 
 import com.footballiq.competition.entity.Competition;
 import com.footballiq.competition.repository.CompetitionRepository;
+import com.footballiq.follow.dto.FollowedCompetitionResponse;
 import com.footballiq.follow.dto.FollowedTeamResponse;
 import com.footballiq.follow.service.FollowService;
 import com.footballiq.home.config.HomeProperties;
@@ -83,6 +84,19 @@ class HomeServiceTest {
                 "Premier League",
                 "2026/2027"
         );
+    }
+
+    private static MatchService.HomeMatchLists homeMatchLists(
+            List<MatchListResponse> matches
+    ) {
+        return new MatchService.HomeMatchLists(matches, matches);
+    }
+
+    private static MatchService.HomeMatchLists homeMatchLists(
+            List<MatchListResponse> legacyMatches,
+            List<MatchListResponse> sectionMatches
+    ) {
+        return new MatchService.HomeMatchLists(legacyMatches, sectionMatches);
     }
 
     @Test
@@ -178,12 +192,12 @@ class HomeServiceTest {
     @Test
     void getHomeApi_shouldBuildIndependentOverlappingMatchSections() {
         ZoneId timezone = ZoneId.of("UTC");
-        when(matchService.getHomeMatches(null, null, timezone)).thenReturn(List.of(
+        when(matchService.getHomeMatches(null, null, timezone)).thenReturn(homeMatchLists(List.of(
                 createMatch(1L, "LIVE", NOW),
                 createMatch(2L, "NOT_STARTED", NOW.plus(Duration.ofHours(2))),
                 createMatch(3L, "FINISHED", NOW.minus(Duration.ofHours(24))),
                 createMatch(4L, "FINISHED", NOW.minus(Duration.ofHours(49)))
-        ));
+        )));
 
         HomeApiResponse response = homeService.getHomeApi(null, null, timezone, null);
 
@@ -205,10 +219,10 @@ class HomeServiceTest {
     @Test
     void getHomeApi_shouldUseTimezoneBoundariesAndSevenDayUpcomingWindow() {
         ZoneId timezone = ZoneId.of("America/Los_Angeles");
-        when(matchService.getHomeMatches(null, null, timezone)).thenReturn(List.of(
+        when(matchService.getHomeMatches(null, null, timezone)).thenReturn(homeMatchLists(List.of(
                 createMatch(1L, "NOT_STARTED", Instant.parse("2026-11-11T07:30:00Z")),
                 createMatch(2L, "NOT_STARTED", Instant.parse("2026-11-11T08:30:00Z"))
-        ));
+        )));
 
         HomeApiResponse response = homeService.getHomeApi(null, null, timezone, null);
 
@@ -217,10 +231,10 @@ class HomeServiceTest {
                 response.upcoming().items().stream().map(MatchListResponse::id).toList());
 
         ZoneId utc = ZoneOffset.UTC;
-        when(matchService.getHomeMatches(null, null, utc)).thenReturn(List.of(
+        when(matchService.getHomeMatches(null, null, utc)).thenReturn(homeMatchLists(List.of(
                 createMatch(3L, "NOT_STARTED", Instant.parse("2026-11-17T23:59:00Z")),
                 createMatch(4L, "NOT_STARTED", Instant.parse("2026-11-18T00:00:00Z"))
-        ));
+        )));
 
         HomeApiResponse boundaryResponse = homeService.getHomeApi(null, null, utc, null);
 
@@ -231,12 +245,12 @@ class HomeServiceTest {
     @Test
     void getHomeApi_shouldUseFortyEightHourRecentResultsApproximation() {
         ZoneId timezone = ZoneOffset.UTC;
-        when(matchService.getHomeMatches(null, null, timezone)).thenReturn(List.of(
+        when(matchService.getHomeMatches(null, null, timezone)).thenReturn(homeMatchLists(List.of(
                 createMatch(1L, "FINISHED", NOW.minus(Duration.ofHours(47))),
                 createMatch(2L, "FINISHED", NOW.minus(Duration.ofHours(48))),
                 createMatch(3L, "FINISHED", NOW.plus(Duration.ofMinutes(1))),
                 createMatch(4L, "NOT_STARTED", NOW.minus(Duration.ofHours(1)))
-        ));
+        )));
 
         HomeApiResponse response = homeService.getHomeApi(null, null, timezone, null);
 
@@ -247,7 +261,8 @@ class HomeServiceTest {
     @Test
     void getHomeApi_shouldReturnFollowingEmptyForAuthenticatedUserWithoutFollows() {
         ZoneId timezone = ZoneOffset.UTC;
-        when(matchService.getHomeMatches(null, null, timezone)).thenReturn(List.of());
+        when(matchService.getHomeMatches(null, null, timezone))
+                .thenReturn(homeMatchLists(List.of()));
         when(followService.getFollowedTeams("user@example.test")).thenReturn(List.of());
         when(followService.getFollowedCompetitions("user@example.test")).thenReturn(List.of());
 
@@ -264,12 +279,40 @@ class HomeServiceTest {
     }
 
     @Test
+    void getHomeApi_shouldIncludeFollowedTeamsAndCompetitions() {
+        ZoneId timezone = ZoneOffset.UTC;
+        FollowedTeamResponse team = new FollowedTeamResponse(
+                7L, "Team", "provider", "team-7", NOW
+        );
+        FollowedCompetitionResponse competition = new FollowedCompetitionResponse(
+                8L, "Competition", "provider", "competition-8", "LEAGUE", true, NOW
+        );
+        when(matchService.getHomeMatches(null, null, timezone))
+                .thenReturn(homeMatchLists(List.of()));
+        when(followService.getFollowedTeams("user@example.test")).thenReturn(List.of(team));
+        when(followService.getFollowedCompetitions("user@example.test"))
+                .thenReturn(List.of(competition));
+
+        HomeApiResponse response = homeService.getHomeApi(
+                null,
+                null,
+                timezone,
+                "user@example.test"
+        );
+
+        assertEquals("SUCCESS", response.following().status());
+        assertEquals(List.of(team), response.following().teams());
+        assertEquals(List.of(competition), response.following().competitions());
+    }
+
+    @Test
     void getHomeApi_shouldPreserveSuccessfulFollowingDataWhenOtherQueryFails() {
         ZoneId timezone = ZoneOffset.UTC;
         FollowedTeamResponse team = new FollowedTeamResponse(
                 7L, "Team", "provider", "team-7", NOW
         );
-        when(matchService.getHomeMatches(null, null, timezone)).thenReturn(List.of());
+        when(matchService.getHomeMatches(null, null, timezone))
+                .thenReturn(homeMatchLists(List.of()));
         when(followService.getFollowedTeams("user@example.test")).thenReturn(List.of(team));
         when(followService.getFollowedCompetitions("user@example.test"))
                 .thenThrow(new DataAccessResourceFailureException("test failure"));
@@ -306,7 +349,7 @@ class HomeServiceTest {
     }
 
     @Test
-    void getHomeApi_shouldPreserveLegacyFixturesScopeAndOrdering() {
+    void getHomeApi_shouldPreserveLegacyFixturesScopeWithNewCompetitionFilter() {
         ZoneId timezone = GUEST_TIMEZONE;
         List<MatchListResponse> matches = List.of(
                 createMatch(1L, "FINISHED", NOW.minus(Duration.ofHours(72))),
@@ -314,13 +357,18 @@ class HomeServiceTest {
                 createMatch(3L, "FINISHED", NOW.minus(Duration.ofHours(2))),
                 createMatch(4L, "LIVE", NOW.minus(Duration.ofHours(1)))
         );
-        when(matchService.getMatches(null, 9L, 3L, timezone)).thenReturn(matches);
-        when(matchService.getHomeMatches(9L, 3L, timezone)).thenReturn(matches);
+        when(matchService.getMatches(null, 9L, null, timezone)).thenReturn(matches);
+        when(matchService.getHomeMatches(9L, 3L, timezone))
+                .thenReturn(homeMatchLists(matches, List.of()));
 
-        HomeResponse legacyResponse = homeService.getHome(9L, 3L, timezone);
+        HomeResponse legacyResponse = homeService.getHome(9L, null, timezone);
+        clearInvocations(matchService);
         HomeApiResponse apiResponse = homeService.getHomeApi(9L, 3L, timezone, null);
 
         assertEquals(legacyResponse.fixtures(), apiResponse.fixtures());
+        assertEquals("EMPTY", apiResponse.today().status());
+        verify(matchService, never()).getMatches(null, 9L, null, timezone);
+        verify(matchService).getHomeMatches(9L, 3L, timezone);
     }
 
     @Test

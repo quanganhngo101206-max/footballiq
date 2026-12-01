@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 public class MatchService {
@@ -122,7 +123,7 @@ public class MatchService {
     }
 
     @Transactional(readOnly = true)
-    public List<MatchListResponse> getHomeMatches(
+    public HomeMatchLists getHomeMatches(
             Long competitionSeasonId,
             Long competitionId,
             ZoneId timezone
@@ -130,25 +131,37 @@ public class MatchService {
         Objects.requireNonNull(timezone, "timezone is required");
 
         List<Match> matches;
-        if (competitionSeasonId != null && competitionId != null) {
-            matches = matchRepository
-                    .findAllByCompetitionSeason_IdAndCompetitionSeason_Competition_IdOrderByMatchTimeAsc(
-                            competitionSeasonId,
-                            competitionId
-                    );
-        } else if (competitionSeasonId != null) {
+        if (competitionSeasonId != null) {
             matches = matchRepository.findAllByCompetitionSeason_IdOrderByMatchTimeAsc(
                     competitionSeasonId
-            );
-        } else if (competitionId != null) {
-            matches = matchRepository.findAllByCompetitionSeason_Competition_IdOrderByMatchTimeAsc(
-                    competitionId
             );
         } else {
             matches = matchRepository.findAllByOrderByMatchTimeAsc();
         }
 
-        return toMatchListResponses(matches, timezone);
+        List<MatchListResponse> legacyMatches = toMatchListResponses(matches, timezone);
+        if (competitionId == null) {
+            return new HomeMatchLists(legacyMatches, legacyMatches);
+        }
+
+        var matchingMatchIds = matches.stream()
+                .filter(match -> Objects.equals(
+                        match.getCompetitionSeason().getCompetition().getId(),
+                        competitionId
+                ))
+                .map(Match::getId)
+                .collect(Collectors.toSet());
+        List<MatchListResponse> sectionMatches = legacyMatches.stream()
+                .filter(match -> matchingMatchIds.contains(match.id()))
+                .toList();
+
+        return new HomeMatchLists(legacyMatches, sectionMatches);
+    }
+
+    public record HomeMatchLists(
+            List<MatchListResponse> legacyMatches,
+            List<MatchListResponse> sectionMatches
+    ) {
     }
 
     @Transactional(readOnly = true)

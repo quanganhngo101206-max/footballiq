@@ -375,8 +375,8 @@ class FootballiqApplicationTests {
                 "2026/2027"
         );
 
-        when(matchService.getMatches(null, null, null, UserTimezoneResolver.GUEST_TIMEZONE))
-                .thenReturn(List.of(match));
+        when(matchService.getHomeMatches(null, null, UserTimezoneResolver.GUEST_TIMEZONE))
+                .thenReturn(new MatchService.HomeMatchLists(List.of(match), List.of(match)));
         when(competitionSeasonService.listSyncEnabledCatalog(anyString()))
                 .thenReturn(List.of());
 
@@ -387,10 +387,37 @@ class FootballiqApplicationTests {
                 .andExpect(jsonPath("$.data.fixtures.status").value("SUCCESS"))
                 .andExpect(jsonPath("$.data.fixtures.items.length()").value(1))
                 .andExpect(jsonPath("$.data.fixtures.items[0].homeTeam").value("Arsenal"))
+                .andExpect(jsonPath("$.data.live.status").value("UNAVAILABLE"))
+                .andExpect(jsonPath("$.data.today.status").value("EMPTY"))
+                .andExpect(jsonPath("$.data.featured.global.status").value("EMPTY"))
+                .andExpect(jsonPath("$.data.upcoming.status").value("EMPTY"))
+                .andExpect(jsonPath("$.data.recentResults.status").exists())
+                .andExpect(jsonPath("$.data.following.status").value("UNAVAILABLE"))
                 .andExpect(jsonPath("$.data.analysis").doesNotExist());
 
-        verify(matchService).getMatches(null, null, null, UserTimezoneResolver.GUEST_TIMEZONE);
+        verify(matchService).getHomeMatches(null, null, UserTimezoneResolver.GUEST_TIMEZONE);
         verifyNoInteractions(analysisService);
         verifyNoMoreInteractions(matchService);
+    }
+
+    @Test
+    void homeApi_shouldPassBothCompetitionFiltersToHomeService() throws Exception {
+        when(matchService.getHomeMatches(12L, 34L, UserTimezoneResolver.GUEST_TIMEZONE))
+                .thenReturn(new MatchService.HomeMatchLists(List.of(), List.of()));
+
+        mockMvc.perform(get("/api/v1/home")
+                        .param("competitionSeasonId", "12")
+                        .param("competitionId", "34"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.fixtures.status").value("EMPTY"));
+
+        verify(matchService).getHomeMatches(12L, 34L, UserTimezoneResolver.GUEST_TIMEZONE);
+    }
+
+    @Test
+    void homeApi_shouldRejectMalformedCompetitionId() throws Exception {
+        mockMvc.perform(get("/api/v1/home").param("competitionId", "not-a-number"))
+                .andExpect(status().isBadRequest());
     }
 }

@@ -80,26 +80,32 @@ public class HomeService {
         HomeSectionResponse<MatchListResponse> upcoming;
         HomeSectionResponse<MatchListResponse> recentResults;
 
+        MatchService.HomeMatchLists homeMatches = null;
         try {
-            List<MatchListResponse> matches = new ArrayList<>(
-                    matchService.getHomeMatches(competitionSeasonId, competitionId, timezone)
+            homeMatches = matchService.getHomeMatches(
+                    competitionSeasonId,
+                    competitionId,
+                    timezone
             );
-            List<MatchListResponse> fixtureMatches = new ArrayList<>(matches);
-            sortHomeMatches(fixtureMatches, now);
-
-            fixtures = section(fixtureMatches);
-            live = new HomeSectionResponse<>("UNAVAILABLE", List.of());
-            todaySection = section(filterToday(matches, today, timezone));
-            upcoming = section(filterUpcoming(matches, today, now, timezone));
-            recentResults = section(filterRecentResults(matches, now));
         } catch (DataAccessException exception) {
             log.error("Failed to load Home match data", exception);
-            fixtures = failedMatchSection();
-            live = new HomeSectionResponse<>("UNAVAILABLE", List.of());
+        }
+
+        live = new HomeSectionResponse<>("UNAVAILABLE", List.of());
+        if (homeMatches == null) {
             todaySection = failedMatchSection();
             upcoming = failedMatchSection();
             recentResults = failedMatchSection();
+        } else {
+            List<MatchListResponse> matches = homeMatches.sectionMatches();
+            todaySection = section(filterToday(matches, today, timezone));
+            upcoming = section(filterUpcoming(matches, today, now, timezone));
+            recentResults = section(filterRecentResults(matches, now));
         }
+
+        fixtures = homeMatches == null
+                ? failedMatchSection()
+                : legacyFixtures(homeMatches.legacyMatches(), now);
 
         return new HomeApiResponse(
                 fixtures,
@@ -110,6 +116,15 @@ public class HomeService {
                 recentResults,
                 getFollowing(authenticatedEmail)
         );
+    }
+
+    private HomeSectionResponse<MatchListResponse> legacyFixtures(
+            List<MatchListResponse> matches,
+            Instant now
+    ) {
+        List<MatchListResponse> fixtureMatches = new ArrayList<>(matches);
+        sortHomeMatches(fixtureMatches, now);
+        return section(fixtureMatches);
     }
 
     private static HomeSectionResponse<MatchListResponse> section(

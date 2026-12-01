@@ -44,12 +44,6 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     List<Match> findAllByCompetitionSeason_Competition_IdOrderByMatchTimeAsc(Long competitionId);
 
     @EntityGraph(attributePaths = {"homeTeam", "awayTeam", "competitionSeason", "competitionSeason.competition"})
-    List<Match> findAllByCompetitionSeason_IdAndCompetitionSeason_Competition_IdOrderByMatchTimeAsc(
-            Long competitionSeasonId,
-            Long competitionId
-    );
-
-    @EntityGraph(attributePaths = {"homeTeam", "awayTeam", "competitionSeason", "competitionSeason.competition"})
     List<Match> findByCompetitionSeason_IdAndMatchTimeGreaterThanEqualAndMatchTimeLessThanOrderByMatchTimeAsc(
             Long competitionSeasonId,
             Instant start,

@@ -236,7 +236,7 @@ Application Service
     +------> External Adapter
 ```
 
-- `home` chỉ sử dụng `match` trong MVP.
+- `home` sử dụng `match`; Home Phase C cũng đọc Competition catalog cho Featured và Follow cho Following. Không tạo phụ thuộc vòng.
 - `admin` chỉ điều phối `sync` trong MVP.
 - `match` không gọi ngược `home`.
 - `analysis` không phụ thuộc `admin`.
@@ -593,12 +593,15 @@ Response minh họa:
 ```
 
 Quy tắc:
-- Home chỉ trả về khối fixtures/results trong MVP.
-- Trạng thái của khối fixtures phản ánh kết quả tải dữ liệu trận đấu; không có khối Analysis độc lập.
-- Home hiển thị trận thuộc giải/mùa đã chọn hoặc toàn bộ dữ liệu đã đồng bộ; không lọc theo đội User đang theo dõi. Không tự đồng bộ toàn bộ lịch sử hoặc catalog.
-- Ưu tiên trực quan các trận đang diễn ra, trận sẽ bắt đầu trong vòng 24 giờ tiếp theo và trận đã kết thúc trong vòng 48 giờ gần nhất.
-- Các trận còn lại vẫn được hiển thị trong khối fixtures/results, không bị loại khỏi Home.
-- Trong nhóm ưu tiên: trận đang diễn ra đứng trước; trận sắp diễn ra sắp xếp theo kickoff tăng dần; trận vừa kết thúc sắp xếp theo kickoff giảm dần. Các trận còn lại sắp xếp theo kickoff giảm dần.
+- Phase C bổ sung sáu section độc lập: `live`, `today`, `featured`, `upcoming`, `recentResults` và `following`; mỗi section có trạng thái riêng (`SUCCESS`, `EMPTY`, `FAILED` hoặc `UNAVAILABLE`).
+- `fixtures` được giữ nguyên là trường legacy tương thích. Đây không phải contract chính cho consumer mới; giữ nguyên phạm vi dữ liệu, filter theo `competitionSeasonId`, trạng thái và thứ tự ưu tiên trước Phase C. Không áp dụng filter `competitionId` mới lên `fixtures`.
+- Filter tùy chọn `competitionId` chỉ áp dụng cho `live`, `today`, `upcoming` và `recentResults`. Khi có cả `competitionSeasonId` và `competitionId`, hai filter là giao điểm; FEATURED và FOLLOWING không bị lọc.
+- `today` dùng ngày địa phương theo timezone user; guest dùng `Asia/Ho_Chi_Minh`. `upcoming` bao gồm bảy ngày lịch tiếp theo, theo cùng timezone.
+- `recentResults` là xấp xỉ đã duyệt: status `FINISHED` và `matchTime` trong 48 giờ gần nhất; không đại diện timestamp hoàn tất thực tế.
+- `live` trả `UNAVAILABLE` cho đến khi xác minh được chính xác provider status LIVE; không suy luận từ thời gian trận.
+- `featured` đọc danh sách ID cấu hình global và các nhóm domestic theo provider `countryCode`. Không thay thế giải bị thiếu hoặc sai metadata; lỗi chỉ ảnh hưởng group tương ứng.
+- `following` gồm đội và giải user đã theo dõi; guest nhận `UNAVAILABLE`. User đăng nhập chưa theo dõi mục nào nhận `EMPTY`.
+- Fixtures legacy tiếp tục ưu tiên trận đang diễn ra, trận sẽ bắt đầu trong vòng 24 giờ tiếp theo và trận đã kết thúc trong vòng 48 giờ gần nhất. Các trận còn lại vẫn được giữ; thứ tự cũ không đổi.
 - Không gọi AI khi mở Home.
 - Không tự bổ sung tin tức, bảng xếp hạng hoặc dữ liệu ngoài UC04.
 
@@ -1045,14 +1048,16 @@ Việc bật profile `analysis` chỉ dành cho môi trường phát triển/đ�
 Triển khai UC04 sau khi Match hoạt động.
 
 Home tổng hợp:
-- Fixtures/results thuộc giải/mùa đang chọn hoặc toàn bộ các mục đã đồng bộ; không lọc theo đội đang theo dõi.
+- Sáu section API độc lập cùng trường `fixtures` legacy tương thích như quy định tại UC04. `fixtures` giữ nguyên filter theo mùa và thứ tự cũ; không dùng để thay thế bằng cách ghép sáu section.
+- FOLLOWING bao gồm cả đội và giải được user theo dõi; guest không truy vấn Follow.
+- FEATURED được cấu hình qua `home.featured.global-competition-ids` và `home.featured.domestic[<provider-country-code>]`; không dùng quốc gia hồ sơ user để chọn giải domestic.
 
-Quy tắc ưu tiên fixtures/results:
+Quy tắc ưu tiên fixtures/results legacy:
 - Nhóm ưu tiên: trận đang diễn ra, trận có kickoff trong 24 giờ tiếp theo và trận kết thúc trong 48 giờ gần nhất.
 - Các trận khác vẫn hiển thị ở nhóm thông thường.
 - Thứ tự trong nhóm ưu tiên: đang diễn ra trước; sắp diễn ra theo kickoff tăng dần; vừa kết thúc theo kickoff giảm dần. Nhóm thông thường sắp xếp kickoff giảm dần.
 
-Home không có khối AI và không gọi AI khi tải trang. Home chỉ phụ thuộc dữ liệu Match.
+Home không có khối AI và không gọi AI khi tải trang. Home đọc dữ liệu Match, Competition catalog cho Featured và Follow cho Following.
 
 ## 3.12. Conditional Features
 

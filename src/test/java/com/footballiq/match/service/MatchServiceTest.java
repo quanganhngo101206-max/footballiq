@@ -18,8 +18,10 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 class MatchServiceTest {
@@ -161,13 +163,17 @@ class MatchServiceTest {
         );
         when(matchRepository.findAllByOrderByMatchTimeAsc()).thenReturn(List.of());
 
-        assertEquals(0, matchService.getHomeMatches(null, null, VIETNAM_ZONE).size());
+        MatchService.HomeMatchLists result =
+                matchService.getHomeMatches(null, null, VIETNAM_ZONE);
 
+        assertEquals(List.of(), result.legacyMatches());
+        assertSame(result.legacyMatches(), result.sectionMatches());
         verify(matchRepository).findAllByOrderByMatchTimeAsc();
+        verifyNoMoreInteractions(matchRepository);
     }
 
     @Test
-    void getHomeMatches_shouldFilterByCompetitionSeasonOnly() {
+    void getHomeMatches_shouldLoadSeasonScopeOnceWhenCompetitionIdIsAbsent() {
         MatchRepository matchRepository = mock(MatchRepository.class);
         MatchService matchService = new MatchService(
                 matchRepository,
@@ -178,51 +184,90 @@ class MatchServiceTest {
         when(matchRepository.findAllByCompetitionSeason_IdOrderByMatchTimeAsc(42L))
                 .thenReturn(List.of());
 
-        assertEquals(0, matchService.getHomeMatches(42L, null, VIETNAM_ZONE).size());
+        MatchService.HomeMatchLists result =
+                matchService.getHomeMatches(42L, null, VIETNAM_ZONE);
 
+        assertEquals(List.of(), result.legacyMatches());
+        assertSame(result.legacyMatches(), result.sectionMatches());
         verify(matchRepository).findAllByCompetitionSeason_IdOrderByMatchTimeAsc(42L);
+        verifyNoMoreInteractions(matchRepository);
     }
 
     @Test
-    void getHomeMatches_shouldFilterByCompetitionOnly() {
+    void getHomeMatches_shouldFilterCompetitionInMemoryAfterOneFullScopeRead() {
         MatchRepository matchRepository = mock(MatchRepository.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-11-23T00:00:00Z"), ZoneId.of("UTC"));
         MatchService matchService = new MatchService(
                 matchRepository,
                 mock(SyncRunRepository.class),
                 new MatchFreshnessEvaluator(120),
-                Clock.fixed(Instant.parse("2026-11-23T00:00:00Z"), ZoneId.of("UTC"))
+                clock
         );
-        when(matchRepository.findAllByCompetitionSeason_Competition_IdOrderByMatchTimeAsc(9L))
-                .thenReturn(List.of());
+        Match selected = match("pitchapi", 1L, 10L, 9L, clock.instant());
+        Match otherCompetition = match("pitchapi", 1L, 11L, 8L, clock.instant());
+        when(matchRepository.findAllByOrderByMatchTimeAsc())
+                .thenReturn(List.of(selected, otherCompetition));
 
-        assertEquals(0, matchService.getHomeMatches(null, 9L, VIETNAM_ZONE).size());
+        MatchService.HomeMatchLists result =
+                matchService.getHomeMatches(null, 9L, VIETNAM_ZONE);
 
-        verify(matchRepository).findAllByCompetitionSeason_Competition_IdOrderByMatchTimeAsc(9L);
+        assertEquals(List.of(10L, 11L),
+                result.legacyMatches().stream().map(MatchListResponse::id).toList());
+        assertEquals(List.of(10L),
+                result.sectionMatches().stream().map(MatchListResponse::id).toList());
+        assertSame(result.legacyMatches().get(0), result.sectionMatches().get(0));
+        verify(matchRepository).findAllByOrderByMatchTimeAsc();
+        verifyNoMoreInteractions(matchRepository);
     }
 
     @Test
-    void getHomeMatches_shouldIntersectSeasonAndCompetitionFilters() {
+    void getHomeMatches_shouldIntersectCompetitionFilterWithSeasonScopeInMemory() {
         MatchRepository matchRepository = mock(MatchRepository.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-11-23T00:00:00Z"), ZoneId.of("UTC"));
         MatchService matchService = new MatchService(
                 matchRepository,
                 mock(SyncRunRepository.class),
                 new MatchFreshnessEvaluator(120),
-                Clock.fixed(Instant.parse("2026-11-23T00:00:00Z"), ZoneId.of("UTC"))
+                clock
         );
-        when(matchRepository
-                .findAllByCompetitionSeason_IdAndCompetitionSeason_Competition_IdOrderByMatchTimeAsc(
-                        42L,
-                        9L
-                ))
-                .thenReturn(List.of());
+        Match selected = match("pitchapi", 42L, 12L, 9L, clock.instant());
+        Match otherCompetition = match("pitchapi", 42L, 13L, 10L, clock.instant());
+        when(matchRepository.findAllByCompetitionSeason_IdOrderByMatchTimeAsc(42L))
+                .thenReturn(List.of(selected, otherCompetition));
 
-        assertEquals(0, matchService.getHomeMatches(42L, 9L, VIETNAM_ZONE).size());
+        MatchService.HomeMatchLists result =
+                matchService.getHomeMatches(42L, 9L, VIETNAM_ZONE);
 
-        verify(matchRepository)
-                .findAllByCompetitionSeason_IdAndCompetitionSeason_Competition_IdOrderByMatchTimeAsc(
-                        42L,
-                        9L
-                );
+        assertEquals(List.of(12L, 13L),
+                result.legacyMatches().stream().map(MatchListResponse::id).toList());
+        assertEquals(List.of(12L),
+                result.sectionMatches().stream().map(MatchListResponse::id).toList());
+        verify(matchRepository).findAllByCompetitionSeason_IdOrderByMatchTimeAsc(42L);
+        verifyNoMoreInteractions(matchRepository);
+    }
+
+    @Test
+    void getHomeMatches_shouldKeepLegacyScopeWhenCompetitionFilterHasNoMatches() {
+        MatchRepository matchRepository = mock(MatchRepository.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-11-23T00:00:00Z"), ZoneId.of("UTC"));
+        MatchService matchService = new MatchService(
+                matchRepository,
+                mock(SyncRunRepository.class),
+                new MatchFreshnessEvaluator(120),
+                clock
+        );
+        Match existing = match("pitchapi", 42L, 12L, 9L, clock.instant());
+        when(matchRepository.findAllByCompetitionSeason_IdOrderByMatchTimeAsc(42L))
+                .thenReturn(List.of(existing));
+
+        MatchService.HomeMatchLists result =
+                matchService.getHomeMatches(42L, 404L, VIETNAM_ZONE);
+
+        assertEquals(List.of(12L),
+                result.legacyMatches().stream().map(MatchListResponse::id).toList());
+        assertEquals(List.of(), result.sectionMatches());
+        verify(matchRepository).findAllByCompetitionSeason_IdOrderByMatchTimeAsc(42L);
+        verifyNoMoreInteractions(matchRepository);
     }
 
     @Test
@@ -282,12 +327,22 @@ class MatchServiceTest {
     }
 
     private static Match match(String sourceName, Long seasonId, Instant lastSyncedAt) {
+        return match(sourceName, seasonId, 1L, 9L, lastSyncedAt);
+    }
+
+    private static Match match(
+            String sourceName,
+            Long seasonId,
+            Long matchId,
+            Long competitionId,
+            Instant lastSyncedAt
+    ) {
         Match match = new Match();
-        match.setId(1L);
+        match.setId(matchId);
         match.setHomeTeam(team("Home"));
         match.setAwayTeam(team("Away"));
         match.setSourceName(sourceName);
-        match.setCompetitionSeason(competitionSeason(seasonId));
+        match.setCompetitionSeason(competitionSeason(seasonId, competitionId));
         match.setMatchTime(lastSyncedAt);
         match.setStatus("NOT_STARTED");
         match.setLastSyncedAt(lastSyncedAt);
@@ -295,9 +350,14 @@ class MatchServiceTest {
     }
 
     private static CompetitionSeason competitionSeason(Long id) {
+        return competitionSeason(id, 9L);
+    }
+
+    private static CompetitionSeason competitionSeason(Long id, Long competitionId) {
         CompetitionSeason competitionSeason = mock(CompetitionSeason.class);
-        Competition competition = new Competition();
-        competition.setName("Premier League");
+        Competition competition = mock(Competition.class);
+        when(competition.getName()).thenReturn("Premier League");
+        when(competition.getId()).thenReturn(competitionId);
         when(competitionSeason.getId()).thenReturn(id);
         when(competitionSeason.getCompetition()).thenReturn(competition);
         when(competitionSeason.getSeason()).thenReturn("2026/2027");
