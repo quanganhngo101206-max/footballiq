@@ -4,7 +4,13 @@ import com.footballiq.analysis.service.AnalysisService;
 import com.footballiq.auth.dto.RegisterRequest;
 import com.footballiq.auth.service.AuthService;
 import com.footballiq.common.exception.BusinessException;
+import com.footballiq.common.exception.ResourceNotFoundException;
 import com.footballiq.common.time.UserTimezoneResolver;
+import com.footballiq.competition.dto.CompetitionDetailResponse;
+import com.footballiq.competition.dto.CompetitionSeasonDetailResponse;
+import com.footballiq.competition.dto.CompetitionSeasonOption;
+import com.footballiq.competition.service.CompetitionService;
+import com.footballiq.competition.service.CompetitionSeasonService;
 import com.footballiq.match.dto.MatchListResponse;
 import com.footballiq.match.service.MatchService;
 import com.footballiq.user.repository.UserRepository;
@@ -29,6 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -60,6 +67,12 @@ class FootballiqApplicationTests {
 
     @MockitoBean
     private MatchService matchService;
+
+    @MockitoBean
+    private CompetitionService competitionService;
+
+    @MockitoBean
+    private CompetitionSeasonService competitionSeasonService;
 
     @Test
     void contextLoads() {
@@ -254,6 +267,91 @@ class FootballiqApplicationTests {
     }
 
     @Test
+    void competitionDetail_shouldBePublicAndReturnAllSeasonFields() throws Exception {
+        when(competitionService.getDetail(7L)).thenReturn(new CompetitionDetailResponse(
+                7L,
+                "Example League",
+                "DOMESTIC_LEAGUE",
+                "ENG",
+                true,
+                List.of(
+                        new CompetitionSeasonDetailResponse(
+                                72L,
+                                "2026/2027",
+                                LocalDate.of(2026, 8, 1),
+                                LocalDate.of(2027, 5, 31),
+                                false
+                        ),
+                        new CompetitionSeasonDetailResponse(
+                                71L,
+                                "2025/2026",
+                                LocalDate.of(2025, 8, 1),
+                                LocalDate.of(2026, 5, 31),
+                                true
+                        )
+                )
+        ));
+
+        mockMvc.perform(get("/api/v1/competitions/7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.id").value(7))
+                .andExpect(jsonPath("$.data.name").value("Example League"))
+                .andExpect(jsonPath("$.data.type").value("DOMESTIC_LEAGUE"))
+                .andExpect(jsonPath("$.data.countryCode").value("ENG"))
+                .andExpect(jsonPath("$.data.freeTierAvailable").value(true))
+                .andExpect(jsonPath("$.data.seasons.length()").value(2))
+                .andExpect(jsonPath("$.data.seasons[0].season").value("2026/2027"))
+                .andExpect(jsonPath("$.data.seasons[0].startDate").value("2026-08-01"))
+                .andExpect(jsonPath("$.data.seasons[0].endDate").value("2027-05-31"))
+                .andExpect(jsonPath("$.data.seasons[0].syncEnabled").value(false))
+                .andExpect(jsonPath("$.data.seasons[1].season").value("2025/2026"));
+
+        verify(competitionService).getDetail(7L);
+    }
+
+    @Test
+    void competitionDetail_shouldReturn404WhenCompetitionDoesNotExist() throws Exception {
+        when(competitionService.getDetail(404L))
+                .thenThrow(new ResourceNotFoundException("Competition not found with id: 404"));
+
+        mockMvc.perform(get("/api/v1/competitions/404"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    void competitionDetail_shouldReturn400ForMalformedId() throws Exception {
+        mockMvc.perform(get("/api/v1/competitions/not-a-long"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+
+        verifyNoInteractions(competitionService);
+    }
+
+    @Test
+    void competitionSeasonsEndpoint_shouldRemainPublicAndUnchanged() throws Exception {
+        when(competitionSeasonService.listCatalog(anyString())).thenReturn(List.of(
+                new CompetitionSeasonOption(
+                        15L,
+                        7L,
+                        "Example League",
+                        "ENG",
+                        "2026/2027",
+                        true,
+                        false
+                )
+        ));
+
+        mockMvc.perform(get("/api/v1/competitions/seasons"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].competitionName").value("Example League"))
+                .andExpect(jsonPath("$.data[0].season").value("2026/2027"))
+                .andExpect(jsonPath("$.data[0].syncEnabled").value(false));
+    }
+
+    @Test
     void guest_shouldAccessHomeSuccessfullyWithoutGeneratingAnalysis() throws Exception {
         // Arrange
         MatchListResponse match = new MatchListResponse(
@@ -279,6 +377,8 @@ class FootballiqApplicationTests {
 
         when(matchService.getMatches(null, null, null, UserTimezoneResolver.GUEST_TIMEZONE))
                 .thenReturn(List.of(match));
+        when(competitionSeasonService.listSyncEnabledCatalog(anyString()))
+                .thenReturn(List.of());
 
         // Act & Assert
         mockMvc.perform(get("/api/v1/home"))

@@ -13,6 +13,8 @@ public interface CompetitionSeasonRepository extends JpaRepository<CompetitionSe
 
     List<CompetitionSeason> findByCompetitionId(Long competitionId);
 
+    List<CompetitionSeason> findAllByCompetitionIdOrderBySeasonDesc(Long competitionId);
+
     Optional<CompetitionSeason> findByCompetitionIdAndSeason(
             Long competitionId,
             String season
