@@ -1,0 +1,710 @@
+
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chi tiết trận đấu | FOOTBALL IQ</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+
+    <style>
+        .back-link {
+            display: inline-block;
+            margin-bottom: 24px;
+            color: var(--green);
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .match-hero {
+            padding: 38px 28px;
+            text-align: center;
+        }
+
+        .match-hero h3 {
+            margin: 0 0 30px;
+            color: var(--muted);
+            font-size: 12px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .match-teams {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: 25px;
+        }
+
+        .match-team {
+            font-size: 22px;
+            font-weight: 750;
+            overflow-wrap: anywhere;
+        }
+
+        .match-score {
+            font-size: 38px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .match-hero .status {
+            margin-top: 26px;
+        }
+
+        .match-tabs {
+            display: flex;
+            gap: 8px;
+            margin: 18px 0 24px;
+            padding: 5px;
+            width: fit-content;
+            background: #e9eeeb;
+            border-radius: 999px;
+        }
+
+        .match-tabs a {
+            padding: 9px 16px;
+            border-radius: 999px;
+            color: var(--muted);
+            font-weight: 700;
+        }
+
+        .match-tabs a:first-child {
+            color: white;
+            background: var(--green-dark);
+        }
+
+        .lineup-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px;
+        }
+
+        .lineup-team {
+            min-width: 0;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 8px 24px rgba(18, 38, 28, .06);
+        }
+
+        .lineup-team-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 18px;
+            background: linear-gradient(120deg, #f3f8f4, #fbfcfb);
+        }
+
+        .lineup-team-heading h4 {
+            margin: 0;
+            font-size: 15px;
+        }
+
+        .lineup-meta {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .lineup-pitch {
+            position: relative;
+            min-height: 390px;
+            margin: 16px;
+            overflow: hidden;
+            border: 2px solid rgba(255,255,255,.72);
+            border-radius: 12px;
+            background:
+                linear-gradient(90deg, rgba(0,0,0,.06), transparent 16%, transparent 84%, rgba(0,0,0,.06)),
+                repeating-linear-gradient(0deg, #27754f 0, #27754f 20%, #2d8057 20%, #2d8057 40%);
+            box-shadow: 0 5px 16px rgba(19, 62, 42, .16), inset 0 0 0 1px rgba(255,255,255,.15);
+        }
+
+        .lineup-pitch::before {
+            position: absolute;
+            inset: 10px;
+            border: 1px solid rgba(255,255,255,.72);
+            border-radius: 4px;
+            content: "";
+        }
+
+        .lineup-pitch::after {
+            position: absolute;
+            top: 50%;
+            right: 5%;
+            left: 5%;
+            border-top: 1px solid rgba(255,255,255,.72);
+            content: "";
+        }
+
+        .pitch-center-circle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 82px;
+            height: 82px;
+            border: 1px solid rgba(255,255,255,.72);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .pitch-box {
+            position: absolute;
+            left: 25%;
+            width: 50%;
+            height: 13%;
+            border: 1px solid rgba(255,255,255,.72);
+        }
+
+        .pitch-box-top {
+            top: 5%;
+            border-top: 0;
+        }
+
+        .pitch-box-bottom {
+            bottom: 5%;
+            border-bottom: 0;
+        }
+
+        .lineup-player {
+            position: absolute;
+            z-index: 1;
+            width: 86px;
+            text-align: center;
+            transform: translate(-50%, -50%);
+        }
+
+        .lineup-player-photo {
+            display: block;
+            width: 42px;
+            height: 42px;
+            margin: 0 auto 3px;
+            object-fit: cover;
+            border: 2px solid rgba(255,255,255,.95);
+            border-radius: 50%;
+            background: #e7eee9;
+            box-shadow: 0 2px 6px rgba(0,0,0,.28);
+        }
+
+        .lineup-player-fallback {
+            display: grid;
+            place-items: center;
+            width: 42px;
+            height: 42px;
+            margin: 0 auto 3px;
+            border: 2px solid rgba(255,255,255,.95);
+            border-radius: 50%;
+            background: var(--green-dark);
+            color: white;
+            font-size: 13px;
+            font-weight: 800;
+            box-shadow: 0 2px 6px rgba(0,0,0,.28);
+        }
+
+        .lineup-player-fallback.is-hidden {
+            display: none;
+        }
+
+        .lineup-player-name {
+            display: inline-block;
+            max-width: 86px;
+            padding: 3px 6px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,.2);
+            border-radius: 6px;
+            background: rgba(5, 28, 19, .88);
+            color: white;
+            font-size: 10px;
+            font-weight: 700;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            box-shadow: 0 2px 5px rgba(0,0,0,.2);
+        }
+
+        .lineup-pitch-number {
+            position: absolute;
+            top: 0;
+            right: 12px;
+            display: grid;
+            place-items: center;
+            min-width: 17px;
+            height: 17px;
+            padding: 0 3px;
+            border: 1px solid rgba(28, 73, 52, .2);
+            border-radius: 999px;
+            background: white;
+            color: var(--green-dark);
+            font-size: 9px;
+            font-weight: 800;
+            box-shadow: 0 1px 4px rgba(0,0,0,.25);
+        }
+
+        .lineup-starters-list,
+        .lineup-bench-list {
+            display: grid;
+            gap: 6px;
+            padding: 0 16px 16px;
+        }
+
+        .lineup-list-title {
+            margin: 6px 16px 10px;
+            font-size: 13px;
+        }
+
+        .lineup-roster-player {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            padding: 8px 10px;
+            border: 1px solid #edf1ed;
+            border-radius: 9px;
+            background: #fafbfa;
+        }
+
+        .lineup-roster-player .lineup-player-photo,
+        .lineup-roster-player .lineup-player-fallback {
+            flex: 0 0 34px;
+            width: 34px;
+            height: 34px;
+            margin: 0;
+        }
+
+        .lineup-shirt-number {
+            flex: 0 0 24px;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        .lineup-roster-name {
+            min-width: 0;
+            overflow: hidden;
+            font-size: 12px;
+            font-weight: 650;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .lineup-captain {
+            margin-left: 4px;
+            color: #a87900;
+        }
+
+        .lineup-state {
+            display: inline-flex;
+            margin: 0 0 16px;
+            padding: 5px 9px;
+            border-radius: 999px;
+            background: var(--green-light);
+            color: var(--green-dark);
+            font-size: 11px;
+            font-weight: 750;
+        }
+
+        .lineup-notice {
+            padding: 13px 15px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: #f8faf8;
+            color: var(--muted);
+        }
+
+        .lineup-notice-error {
+            border-color: #f0d7b6;
+            background: #fff8ed;
+            color: #754d18;
+        }
+
+        .detail-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 22px;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 20px;
+            padding: 16px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+
+        .detail-label {
+            color: var(--muted);
+        }
+
+        .detail-value {
+            text-align: right;
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+        @media (max-width: 700px) {
+            .detail-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .lineup-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .lineup-pitch {
+                min-height: 360px;
+                margin: 12px;
+            }
+
+            .match-teams {
+                gap: 10px;
+            }
+
+            .match-team {
+                font-size: 15px;
+            }
+
+            .match-score {
+                font-size: 27px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="app-layout">
+
+    <aside th:replace="~{fragments/layout :: sidebar}"></aside>
+
+    <div class="main-area">
+
+        <header th:replace="~{fragments/layout :: topbar}"></header>
+
+        <main class="page-content">
+
+            <a class="back-link" th:href="@{/matches}">
+                ← Quay lại danh sách trận đấu
+            </a>
+
+            <section class="section-panel match-hero">
+
+                <h3>
+                    <span th:text="${match.competitionName}">Competition</span>
+                    <span aria-hidden="true"> · </span>
+                    <span th:text="${match.season}">Season</span>
+                </h3>
+
+                <div class="match-teams">
+
+                    <div class="match-team"
+                         th:text="${match.homeTeam}">
+                    </div>
+
+                    <div class="match-score">
+                        <span th:if="${match.homeScore != null and match.awayScore != null}">
+                            <span th:text="${match.homeScore}"></span>
+                            -
+                            <span th:text="${match.awayScore}"></span>
+                        </span>
+
+                        <span th:unless="${match.homeScore != null and match.awayScore != null}">
+                            VS
+                        </span>
+                    </div>
+
+                    <div class="match-team"
+                         th:text="${match.awayTeam}">
+                    </div>
+
+                </div>
+
+                <span class="status"
+                      th:classappend="${match.status == 'LIVE'} ? ' status-live' :
+                        (${match.status == 'FINISHED'} ? ' status-finished' :
+                        (${match.status == 'NOT_STARTED'} ? ' status-upcoming' : ' status-other'))"
+                      th:text="${match.status}">
+                </span>
+
+            </section>
+
+            <nav class="match-tabs" aria-label="Điều hướng chi tiết trận">
+                <a href="#lineups">Đội hình</a>
+                <a href="#match-info">Thông tin</a>
+            </nav>
+
+            <section id="lineups" class="section-panel">
+                <div class="section-heading">
+                    <div>
+                        <h3>Đội hình ra sân</h3>
+                        <p class="section-description">Đội hình xuất phát, sơ đồ chiến thuật và cầu thủ dự bị.</p>
+                    </div>
+                </div>
+
+                <p class="lineup-notice lineup-notice-error"
+                   th:if="${lineupView.error != null}"
+                   th:text="${lineupView.error}">
+                    Không tải được đội hình.
+                </p>
+
+                <p class="lineup-notice"
+                   th:if="${lineupView.stale}">
+                    Đang hiển thị dữ liệu đội hình đã lưu gần nhất.
+                </p>
+
+                <p class="lineup-notice"
+                   th:if="${lineupView.data != null and !lineupView.data.available}">
+                    Chưa có dữ liệu đội hình cho trận đấu này.
+                </p>
+
+                <div th:if="${lineupView.data != null and lineupView.data.available}">
+                    <span class="lineup-state"
+                          th:if="${lineupView.data.home.confirmed and lineupView.data.away.confirmed}">
+                        Đội hình chính thức
+                    </span>
+                    <span class="lineup-state"
+                          th:unless="${lineupView.data.home.confirmed and lineupView.data.away.confirmed}">
+                        Đội hình dự kiến
+                    </span>
+
+                    <div class="lineup-grid">
+                        <section class="lineup-team">
+                            <header class="lineup-team-heading">
+                                <div>
+                                    <h4 th:text="${match.homeTeam}">Home team</h4>
+                                    <p class="lineup-meta">
+                                        <span th:text="${lineupView.data.home.formation ?: 'Chưa rõ sơ đồ'}">4-3-3</span>
+                                        <span th:if="${lineupView.data.home.coach != null}"
+                                              th:text="${' · ' + lineupView.data.home.coach}"></span>
+                                    </p>
+                                </div>
+                            </header>
+                            <div class="lineup-pitch">
+                                <span class="pitch-center-circle"></span>
+                                <span class="pitch-box pitch-box-top"></span>
+                                <span class="pitch-box pitch-box-bottom"></span>
+                                <div class="lineup-player"
+                                     th:each="player : ${lineupView.data.home.starters}"
+                                     th:if="${player.pitchX != null and player.pitchY != null}"
+                                     th:style="|left: ${player.pitchX * 100}%; top: ${player.pitchY * 100}%;|">
+                                    <img class="lineup-player-photo" th:if="${player.imageUrl != null}"
+                                         th:src="${player.imageUrl}" alt="" loading="lazy"
+                                         referrerpolicy="no-referrer"
+                                         onerror="this.style.display='none'; this.nextElementSibling.classList.remove('is-hidden')">
+                                    <span class="lineup-player-fallback"
+                                          th:classappend="${player.imageUrl != null} ? ' is-hidden' : ''"
+                                          th:text="${#strings.substring(player.name, 0, 1)}">P</span>
+                                    <span class="lineup-pitch-number"
+                                          th:text="${player.shirtNumber ?: '—'}">9</span>
+                                    <span class="lineup-player-name" th:text="${player.name}">Player</span>
+                                </div>
+                            </div>
+                            <h5 class="lineup-list-title">Đá chính</h5>
+                            <div class="lineup-starters-list">
+                                <div class="lineup-roster-player"
+                                     th:each="player : ${lineupView.data.home.starters}">
+                                    <img class="lineup-player-photo" th:if="${player.imageUrl != null}"
+                                         th:src="${player.imageUrl}" alt="" loading="lazy"
+                                         referrerpolicy="no-referrer"
+                                         onerror="this.style.display='none'; this.nextElementSibling.classList.remove('is-hidden')">
+                                    <span class="lineup-player-fallback"
+                                          th:classappend="${player.imageUrl != null} ? ' is-hidden' : ''"
+                                          th:text="${#strings.substring(player.name, 0, 1)}">P</span>
+                                    <span class="lineup-shirt-number"
+                                          th:text="${player.shirtNumber ?: '—'}">9</span>
+                                    <span class="lineup-roster-name">
+                                        <span th:text="${player.name}">Player</span>
+                                        <span class="lineup-captain" th:if="${player.captain}" aria-label="Đội trưởng">C</span>
+                                    </span>
+                                </div>
+                            </div>
+                            <h5 class="lineup-list-title">Dự bị</h5>
+                            <div class="lineup-bench-list">
+                                <div class="lineup-roster-player"
+                                     th:each="player : ${lineupView.data.home.substitutes}">
+                                    <img class="lineup-player-photo" th:if="${player.imageUrl != null}"
+                                         th:src="${player.imageUrl}" alt="" loading="lazy"
+                                         referrerpolicy="no-referrer"
+                                         onerror="this.style.display='none'; this.nextElementSibling.classList.remove('is-hidden')">
+                                    <span class="lineup-player-fallback"
+                                          th:classappend="${player.imageUrl != null} ? ' is-hidden' : ''"
+                                          th:text="${#strings.substring(player.name, 0, 1)}">P</span>
+                                    <span class="lineup-shirt-number"
+                                          th:text="${player.shirtNumber ?: '—'}">12</span>
+                                    <span class="lineup-roster-name" th:text="${player.name}">Player</span>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="lineup-team">
+                            <header class="lineup-team-heading">
+                                <div>
+                                    <h4 th:text="${match.awayTeam}">Away team</h4>
+                                    <p class="lineup-meta">
+                                        <span th:text="${lineupView.data.away.formation ?: 'Chưa rõ sơ đồ'}">4-3-3</span>
+                                        <span th:if="${lineupView.data.away.coach != null}"
+                                              th:text="${' · ' + lineupView.data.away.coach}"></span>
+                                    </p>
+                                </div>
+                            </header>
+                            <div class="lineup-pitch">
+                                <span class="pitch-center-circle"></span>
+                                <span class="pitch-box pitch-box-top"></span>
+                                <span class="pitch-box pitch-box-bottom"></span>
+                                <div class="lineup-player"
+                                     th:each="player : ${lineupView.data.away.starters}"
+                                     th:if="${player.pitchX != null and player.pitchY != null}"
+                                     th:style="|left: ${player.pitchX * 100}%; top: ${player.pitchY * 100}%;|">
+                                    <img class="lineup-player-photo" th:if="${player.imageUrl != null}"
+                                         th:src="${player.imageUrl}" alt="" loading="lazy"
+                                         referrerpolicy="no-referrer"
+                                         onerror="this.style.display='none'; this.nextElementSibling.classList.remove('is-hidden')">
+                                    <span class="lineup-player-fallback"
+                                          th:classappend="${player.imageUrl != null} ? ' is-hidden' : ''"
+                                          th:text="${#strings.substring(player.name, 0, 1)}">P</span>
+                                    <span class="lineup-pitch-number"
+                                          th:text="${player.shirtNumber ?: '—'}">9</span>
+                                    <span class="lineup-player-name" th:text="${player.name}">Player</span>
+                                </div>
+                            </div>
+                            <h5 class="lineup-list-title">Đá chính</h5>
+                            <div class="lineup-starters-list">
+                                <div class="lineup-roster-player"
+                                     th:each="player : ${lineupView.data.away.starters}">
+                                    <img class="lineup-player-photo" th:if="${player.imageUrl != null}"
+                                         th:src="${player.imageUrl}" alt="" loading="lazy"
+                                         referrerpolicy="no-referrer"
+                                         onerror="this.style.display='none'; this.nextElementSibling.classList.remove('is-hidden')">
+                                    <span class="lineup-player-fallback"
+                                          th:classappend="${player.imageUrl != null} ? ' is-hidden' : ''"
+                                          th:text="${#strings.substring(player.name, 0, 1)}">P</span>
+                                    <span class="lineup-shirt-number"
+                                          th:text="${player.shirtNumber ?: '—'}">9</span>
+                                    <span class="lineup-roster-name">
+                                        <span th:text="${player.name}">Player</span>
+                                        <span class="lineup-captain" th:if="${player.captain}" aria-label="Đội trưởng">C</span>
+                                    </span>
+                                </div>
+                            </div>
+                            <h5 class="lineup-list-title">Dự bị</h5>
+                            <div class="lineup-bench-list">
+                                <div class="lineup-roster-player"
+                                     th:each="player : ${lineupView.data.away.substitutes}">
+                                    <img class="lineup-player-photo" th:if="${player.imageUrl != null}"
+                                         th:src="${player.imageUrl}" alt="" loading="lazy"
+                                         referrerpolicy="no-referrer"
+                                         onerror="this.style.display='none'; this.nextElementSibling.classList.remove('is-hidden')">
+                                    <span class="lineup-player-fallback"
+                                          th:classappend="${player.imageUrl != null} ? ' is-hidden' : ''"
+                                          th:text="${#strings.substring(player.name, 0, 1)}">P</span>
+                                    <span class="lineup-shirt-number"
+                                          th:text="${player.shirtNumber ?: '—'}">12</span>
+                                    <span class="lineup-roster-name" th:text="${player.name}">Player</span>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+            </section>
+
+            <div class="detail-grid" id="match-info">
+
+                <section class="section-panel">
+
+                    <div class="section-heading">
+                        <h3>Thông tin trận đấu</h3>
+                    </div>
+
+                    <div class="detail-row">
+                        <span class="detail-label">Thời gian</span>
+                        <span class="detail-value"
+                              th:if="${match.matchTimeKnown}"
+                              th:text="${#temporals.format(
+                                match.matchTime, 'dd/MM/yyyy HH:mm'
+                              )}">
+                        </span>
+                        <span class="detail-value"
+                              th:unless="${match.matchTimeKnown}"
+                              th:text="${#temporals.format(
+                                match.matchTime, 'dd/MM/yyyy'
+                              ) + ' (chưa rõ giờ)'}">
+                        </span>
+                    </div>
+
+                    <div class="detail-row">
+                        <span class="detail-label">Đội nhà</span>
+                        <span class="detail-value"
+                              th:text="${match.homeTeam}">
+                        </span>
+                    </div>
+
+                    <div class="detail-row">
+                        <span class="detail-label">Đội khách</span>
+                        <span class="detail-value"
+                              th:text="${match.awayTeam}">
+                        </span>
+                    </div>
+
+                    <div class="detail-row">
+                        <span class="detail-label">Tỷ số</span>
+                        <span class="detail-value">
+                            <span th:if="${match.homeScore != null and match.awayScore != null}">
+                                <span th:text="${match.homeScore}"></span>
+                                -
+                                <span th:text="${match.awayScore}"></span>
+                            </span>
+                            <span th:unless="${match.homeScore != null and match.awayScore != null}">
+                                Chưa có tỷ số
+                            </span>
+                        </span>
+                    </div>
+
+                </section>
+
+                <section class="section-panel">
+
+                    <div class="section-heading">
+                        <h3>Tình trạng dữ liệu</h3>
+                    </div>
+
+                    <div class="detail-row">
+                        <span class="detail-label">Độ mới dữ liệu</span>
+                        <span class="detail-value">
+                            <span th:if="${match.freshness == 'FRESH'}"
+                                  class="freshness fresh">Mới</span>
+
+                            <span th:if="${match.freshness == 'STALE'}"
+                                  class="freshness stale">Đã cũ</span>
+
+                            <span th:if="${match.freshness == 'UNKNOWN'}"
+                                  class="freshness unknown">Chưa rõ</span>
+                        </span>
+                    </div>
+
+                    <div class="detail-row">
+                        <span class="detail-label">Đồng bộ lần cuối</span>
+                        <span class="detail-value"
+                              th:text="${match.lastSyncedAt != null ?
+                                #temporals.format(match.lastSyncedAt, 'dd/MM/yyyy HH:mm') :
+                                'Chưa có thông tin'}">
+                        </span>
+                    </div>
+
+                </section>
+
+            </div>
+
+        </main>
+
+        <footer th:replace="~{fragments/layout :: footer}"></footer>
+
+    </div>
+</div>
+
+</body>
+</html>

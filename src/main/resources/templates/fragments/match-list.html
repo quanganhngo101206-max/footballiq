@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="matchDays(days)">
+    <section class="match-day" th:each="day : ${days}">
+        <h4 class="match-day-heading"
+            th:text="${#temporals.format(day.date, 'EEEE, dd/MM/yyyy')}">
+            Thứ bảy, 25/11/2026
+        </h4>
+
+        <details class="competition-match-group" th:each="competition : ${day.competitions}" open>
+            <summary class="competition-match-heading">
+                <span class="competition-match-name">
+                    <strong th:text="${competition.name}">Competition</strong>
+                    <span th:text="${competition.season}">Season</span>
+                </span>
+                <span class="competition-match-count"
+                      th:text="${#lists.size(competition.matches)} + ' trận'">0 trận</span>
+            </summary>
+
+            <div class="fixture-list">
+                <a class="fixture-row"
+                   th:each="match : ${competition.matches}"
+                   th:href="@{/matches/{id}(id=${match.id})}">
+                    <span class="fixture-time-status">
+                        <time class="fixture-kickoff"
+                              th:if="${match.matchTimeKnown}"
+                              th:text="${#temporals.format(match.matchTime, 'HH:mm')}">20:00</time>
+                        <span class="fixture-kickoff fixture-time-unknown"
+                              th:unless="${match.matchTimeKnown}">Giờ chưa rõ</span>
+                        <span class="fixture-status status-live" th:if="${match.status == 'LIVE'}">LIVE</span>
+                        <span class="fixture-status" th:if="${match.status == 'FINISHED'}">Kết thúc</span>
+                        <span class="fixture-status"
+                              th:if="${match.status != 'LIVE' and match.status != 'FINISHED'
+                                  and match.status != 'NOT_STARTED'}"
+                              th:text="${match.status}">Status</span>
+                    </span>
+
+                    <span class="fixture-team fixture-home" th:text="${match.homeTeam}">Home team</span>
+
+                    <strong class="fixture-score">
+                        <span th:if="${match.homeScore != null and match.awayScore != null}">
+                            <span th:text="${match.homeScore}">0</span>
+                            <span aria-hidden="true">–</span>
+                            <span th:text="${match.awayScore}">0</span>
+                        </span>
+                        <span class="fixture-no-score"
+                              th:unless="${match.homeScore != null and match.awayScore != null}">–</span>
+                    </strong>
+
+                    <span class="fixture-team fixture-away" th:text="${match.awayTeam}">Away team</span>
+
+                    <span class="fixture-data-state">
+                        <span th:if="${match.freshness == 'STALE'}" class="freshness stale">Dữ liệu cũ</span>
+                        <span th:if="${match.freshness == 'FRESH'}" class="freshness fresh">Mới</span>
+                    </span>
+
+                    <span class="fixture-open" aria-hidden="true">›</span>
+                </a>
+            </div>
+        </details>
+    </section>
+</th:block>
+</body>
+</html>

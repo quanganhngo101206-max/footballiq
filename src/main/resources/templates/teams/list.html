@@ -1,0 +1,128 @@
+
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đội bóng | FOOTBALL IQ</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <style>
+        .team-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+            gap: 16px;
+        }
+
+        .team-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 20px;
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: transform .15s, box-shadow .15s;
+        }
+
+        .team-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow);
+        }
+
+        .team-card h3 {
+            margin: 0 0 7px;
+            font-size: 15px;
+        }
+
+        .team-card p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .team-arrow {
+            color: var(--green);
+            font-size: 20px;
+        }
+
+        .team-count {
+            color: var(--muted);
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-layout">
+
+    <aside th:replace="~{fragments/layout :: sidebar}"></aside>
+
+    <div class="main-area">
+
+        <header th:replace="~{fragments/layout :: topbar}"></header>
+
+        <main class="page-content">
+
+            <div class="page-heading">
+                <h2>Đội bóng</h2>
+                <p>Khám phá danh sách các đội bóng có dữ liệu trên FOOTBALL IQ.</p>
+            </div>
+
+            <section class="section-panel">
+
+                <div class="section-heading">
+                    <h3>Tất cả đội bóng</h3>
+                    <span class="team-count"
+                          th:text="${#lists.size(teams)} + ' đội bóng'">
+                    </span>
+                </div>
+
+                <form class="team-search-form" th:action="@{/teams}" method="get">
+                    <label for="team-search">Tìm đội bóng</label>
+                    <input id="team-search" name="search" type="search"
+                           th:value="${search}"
+                           placeholder="Nhập tên đội bóng">
+                    <button type="submit">Tìm</button>
+                    <a class="button button-quiet" th:href="@{/teams}">Xóa</a>
+                </form>
+
+                <div th:if="${#lists.isEmpty(teams)}" class="message">
+                    Chưa có đội bóng nào trong hệ thống.
+                </div>
+
+                <div class="team-grid" th:unless="${#lists.isEmpty(teams)}">
+
+                    <a class="team-card"
+                       th:each="team : ${teams}"
+                       th:href="@{/teams/{id}(id=${team.id})}">
+
+                        <div>
+                            <h3 th:text="${team.name}"></h3>
+
+                            <p th:if="${loggedIn and #lists.contains(followedTeamIds, team.id)}">
+                                Đang theo dõi
+                            </p>
+
+                            <p th:unless="${loggedIn and #lists.contains(followedTeamIds, team.id)}">
+                                Xem hồ sơ đội bóng
+                            </p>
+                        </div>
+
+                        <span class="team-arrow">→</span>
+
+                    </a>
+
+                </div>
+
+            </section>
+
+        </main>
+
+        <footer th:replace="~{fragments/layout :: footer}"></footer>
+
+    </div>
+</div>
+
+</body>
+</html>

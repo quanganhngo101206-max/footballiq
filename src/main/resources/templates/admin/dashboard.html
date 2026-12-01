@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản trị đồng bộ | FOOTBALL IQ</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div class="app-layout">
+  <aside th:replace="~{fragments/layout :: sidebar}"></aside>
+
+  <div class="main-area">
+    <header th:replace="~{fragments/layout :: topbar}"></header>
+
+    <main class="page-content">
+      <div class="page-heading">
+        <p class="eyebrow">ADMIN CENTER</p>
+        <h2>Quản trị dữ liệu</h2>
+        <p>Làm mới catalog, chọn mùa cần đồng bộ và theo dõi tình trạng dữ liệu.</p>
+      </div>
+
+      <div th:if="${successMessage}" class="message success"
+           th:text="${successMessage}"></div>
+      <div th:if="${warningMessage}" class="message warning"
+           th:text="${warningMessage}"></div>
+      <div th:if="${errorMessage}" class="message error"
+           th:text="${errorMessage}"></div>
+
+      <section class="section-panel">
+        <div class="section-heading">
+          <h3>Trạng thái hiện tại</h3>
+          <span th:if="${dashboard.syncRunning}"
+                class="status status-live">Đang chạy</span>
+          <span th:unless="${dashboard.syncRunning}"
+                class="status status-other">Không chạy</span>
+        </div>
+
+        <div th:if="${dashboard.latestRun == null}" class="message">
+          Chưa có lần đồng bộ nào được ghi nhận.
+        </div>
+
+        <div th:if="${dashboard.latestRun != null}"
+             class="admin-summary-grid">
+          <div class="admin-summary-item">
+            <span class="admin-summary-label">Lần chạy gần nhất</span>
+            <strong th:text="${dashboard.latestRun.status}">UNKNOWN</strong>
+          </div>
+
+          <div class="admin-summary-item">
+            <span class="admin-summary-label">Bắt đầu</span>
+            <strong th:text="${dashboard.latestRun.startedAt}">-</strong>
+          </div>
+
+          <div class="admin-summary-item">
+            <span class="admin-summary-label">Kết thúc</span>
+            <strong th:text="${dashboard.latestRun.endedAt != null
+                            ? dashboard.latestRun.endedAt : 'Chưa kết thúc'}">-</strong>
+          </div>
+
+          <div class="admin-summary-item">
+            <span class="admin-summary-label">Kết quả xử lý</span>
+            <strong>
+              <span th:text="${dashboard.latestRun.processedRecords}">0</span>
+              /
+              <span th:text="${dashboard.latestRun.totalRecords != null
+                                ? dashboard.latestRun.totalRecords : 0}">0</span>
+            </strong>
+          </div>
+        </div>
+
+        <div th:if="${dashboard.latestRun != null
+                    and dashboard.latestRun.errorSummary != null}"
+             class="message error admin-error-summary"
+             th:text="${dashboard.latestRun.errorSummary}"></div>
+
+        <div class="admin-last-success">
+                    <span class="admin-summary-label">
+                        Lần đồng bộ thành công đầy đủ gần nhất
+                    </span>
+
+          <strong th:if="${dashboard.latestSuccessfulRun != null}"
+                  th:text="${dashboard.latestSuccessfulRun.endedAt}">-</strong>
+
+          <strong th:unless="${dashboard.latestSuccessfulRun != null}">
+            Chưa có
+          </strong>
+        </div>
+
+        <p class="admin-sync-hint">
+          Đồng bộ thủ công theo từng mùa ở catalog bên dưới; scheduler chỉ chạy mùa đã bật và đã đến hạn.
+        </p>
+      </section>
+
+      <section class="section-panel">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">PROVIDER CATALOG</p>
+            <h3>Giải đấu & mùa giải</h3>
+          </div>
+          <form th:action="@{/admin/catalog/refresh}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}"
+                   th:value="${_csrf.token}">
+            <button type="submit" class="button button-secondary">
+              Làm mới catalog
+            </button>
+          </form>
+        </div>
+        <p class="section-description">
+          Catalog chỉ làm mới khi Admin yêu cầu. Chỉ bật những mùa cần thiết;
+          scheduler kiểm tra mỗi 30 phút hoặc theo cấu hình tối thiểu.
+        </p>
+
+        <div th:if="${#lists.isEmpty(competitionSeasons)}" class="message">
+          Chưa có catalog. Hãy làm mới để tải danh sách giải và mùa từ provider.
+        </div>
+
+        <div class="admin-catalog-picker"
+             th:unless="${#lists.isEmpty(competitionSeasons)}">
+          <div class="catalog-picker-fields">
+            <label for="catalog-competition">Giải đấu</label>
+            <select id="catalog-competition">
+              <option value="">Chọn giải đấu</option>
+              <option th:each="competition : ${competitionOptions}"
+                      th:value="${competition.key}"
+                      th:text="${competition.value}">
+              </option>
+            </select>
+
+            <label for="catalog-season">Mùa giải</label>
+            <select id="catalog-season">
+              <option th:each="season : ${competitionSeasons}"
+                      th:value="${season.id}"
+                      th:attr="data-competition-id=${season.competitionId},
+                               data-sync-enabled=${season.syncEnabled},
+                               data-free-tier=${season.freeTierAvailable},
+                               data-country-code=${season.countryCode}"
+                      th:text="${season.season}">
+                2026/2027
+              </option>
+            </select>
+          </div>
+
+          <div class="catalog-selected-summary">
+            <div>
+              <span class="admin-summary-label">Đồng bộ</span>
+              <strong id="catalog-sync-status">Chưa chọn</strong>
+            </div>
+            <div>
+              <span class="admin-summary-label">Gói Free</span>
+              <strong id="catalog-free-status">Chưa rõ</strong>
+            </div>
+            <div>
+              <span class="admin-summary-label">Quốc gia</span>
+              <strong id="catalog-country">Chưa rõ</strong>
+            </div>
+          </div>
+
+          <div class="catalog-actions">
+            <form id="catalog-sync-form"
+                  th:action="@{/admin/competition-seasons/0/sync-now}"
+                  method="post">
+              <input type="hidden" th:name="${_csrf.parameterName}"
+                     th:value="${_csrf.token}">
+              <button type="submit" class="button button-small button-sync"
+                      th:disabled="${dashboard.syncRunning}">
+                Đồng bộ ngay
+              </button>
+            </form>
+            <form id="catalog-toggle-form"
+                  th:action="@{/admin/competition-seasons/0/sync}"
+                  method="post">
+              <input type="hidden" th:name="${_csrf.parameterName}"
+                     th:value="${_csrf.token}">
+              <input id="catalog-toggle-enabled" type="hidden" name="enabled" value="true">
+              <button id="catalog-toggle-button" type="submit" class="button button-small">
+                Bật
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <section class="section-panel">
+        <div class="section-heading">
+          <h3>Lịch sử đồng bộ gần đây</h3>
+        </div>
+
+        <div th:if="${#lists.isEmpty(dashboard.recentRuns)}"
+             class="message">
+          Chưa có dữ liệu lịch sử đồng bộ.
+        </div>
+
+        <div class="table-wrap"
+             th:unless="${#lists.isEmpty(dashboard.recentRuns)}">
+          <table>
+            <thead>
+            <tr>
+              <th>Mã</th>
+              <th>Nguồn</th>
+              <th>Giải / mùa</th>
+              <th>Trạng thái</th>
+              <th>Bắt đầu</th>
+              <th>Kết thúc</th>
+              <th>Đã xử lý</th>
+              <th>Lỗi</th>
+            </tr>
+            </thead>
+
+            <tbody>
+            <tr th:each="run : ${dashboard.recentRuns}">
+              <td th:text="${run.id}">1</td>
+              <td th:text="${run.sourceName}">pitchapi</td>
+              <td th:text="${run.competitionName != null
+                            ? run.competitionName + ' · ' + run.season
+                            : 'Toàn hệ thống'}">-</td>
+
+              <td>
+                                <span th:if="${run.status == 'SUCCESS'}"
+                                      class="status status-finished">Thành công</span>
+
+                <span th:if="${run.status == 'PARTIAL_SUCCESS'}"
+                      class="status stale">Một phần</span>
+
+                <span th:if="${run.status == 'FAILED'}"
+                      class="status status-live">Thất bại</span>
+
+                <span th:if="${run.status == 'RUNNING'}"
+                      class="status status-upcoming">Đang chạy</span>
+
+                <span th:if="${run.status != 'SUCCESS'
+                                    and run.status != 'PARTIAL_SUCCESS'
+                                    and run.status != 'FAILED'
+                                    and run.status != 'RUNNING'}"
+                      class="status status-other"
+                      th:text="${run.status}">UNKNOWN</span>
+              </td>
+
+              <td th:text="${run.startedAt}">-</td>
+              <td th:text="${run.endedAt != null
+                                ? run.endedAt : '-'}">-</td>
+
+              <td>
+                <span th:text="${run.processedRecords}">0</span>
+                /
+                <span th:text="${run.totalRecords != null
+                                    ? run.totalRecords : 0}">0</span>
+              </td>
+
+              <td th:text="${run.failedRecords}">0</td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+  <script>
+  (() => {
+    const competition = document.getElementById('catalog-competition');
+    const season = document.getElementById('catalog-season');
+    if (!competition || !season) return;
+
+    const syncForm = document.getElementById('catalog-sync-form');
+    const toggleForm = document.getElementById('catalog-toggle-form');
+    const toggleEnabled = document.getElementById('catalog-toggle-enabled');
+    const toggleButton = document.getElementById('catalog-toggle-button');
+    const syncStatus = document.getElementById('catalog-sync-status');
+    const freeStatus = document.getElementById('catalog-free-status');
+    const countryStatus = document.getElementById('catalog-country');
+
+    const selectedSeason = () => season.selectedOptions[0];
+
+    const update = () => {
+      const option = selectedSeason();
+      if (!option) {
+        syncStatus.textContent = 'Chưa chọn';
+        freeStatus.textContent = 'Chưa rõ';
+        countryStatus.textContent = 'Chưa rõ';
+        toggleForm.hidden = true;
+        syncForm.hidden = true;
+        return;
+      }
+
+      const enabled = option.dataset.syncEnabled === 'true';
+      syncStatus.textContent = enabled ? 'Đang bật' : 'Tắt';
+      freeStatus.textContent = option.dataset.freeTier === 'true'
+        ? 'Có'
+        : option.dataset.freeTier === 'false'
+          ? 'Không'
+          : 'Chưa rõ';
+      countryStatus.textContent = option.dataset.countryCode || 'Chưa rõ';
+
+      syncForm.action = `/admin/competition-seasons/${option.value}/sync-now`;
+      toggleForm.action = `/admin/competition-seasons/${option.value}/sync`;
+      toggleEnabled.value = enabled ? 'false' : 'true';
+      toggleButton.textContent = enabled ? 'Tắt' : 'Bật';
+      syncForm.hidden = !enabled;
+      toggleForm.hidden = false;
+    };
+
+    const filterSeasons = () => {
+      let firstVisible = null;
+      Array.from(season.options).forEach(option => {
+        option.hidden = competition.value
+          ? option.dataset.competitionId !== competition.value
+          : false;
+        if (!option.hidden && !firstVisible) firstVisible = option;
+      });
+      if (competition.value && selectedSeason()?.hidden) {
+        season.value = firstVisible?.value || '';
+      }
+      update();
+    };
+
+    filterSeasons();
+    competition.addEventListener('change', filterSeasons);
+    season.addEventListener('change', update);
+  })();
+  </script>
+</body>
+</html>

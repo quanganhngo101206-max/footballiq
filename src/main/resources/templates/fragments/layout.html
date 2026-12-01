@@ -1,0 +1,78 @@
+
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<aside class="sidebar" th:fragment="sidebar">
+    <div class="brand">
+        <a th:href="@{/}" aria-label="FOOTBALL IQ trang chủ">
+            <h1>FOOTBALL<span>IQ</span></h1>
+        </a>
+        <p>Matchday, rõ ràng hơn.</p>
+    </div>
+
+    <div class="nav-label">Khám phá</div>
+    <nav aria-label="Điều hướng chính">
+        <a class="nav-link" th:href="@{/}">
+            Trang chủ
+        </a>
+
+        <a class="nav-link" th:href="@{/matches}">
+            Trận đấu
+        </a>
+
+        <a class="nav-link" th:href="@{/teams}">
+            Đội bóng
+        </a>
+
+        <a class="nav-link" th:if="${loggedIn}"
+           th:href="@{/teams/followed}">
+            Đội đang theo dõi
+        </a>
+    </nav>
+
+    <div class="nav-label" th:if="${isAdmin}">Quản trị</div>
+    <nav th:if="${isAdmin}" aria-label="Quản trị">
+        <a class="nav-link" th:href="@{/admin}">Quản trị dữ liệu</a>
+    </nav>
+
+    <div class="nav-label">Tài khoản</div>
+    <nav aria-label="Tài khoản">
+        <a class="nav-link" th:if="${!loggedIn}" th:href="@{/login}">
+            Đăng nhập
+        </a>
+
+        <a class="nav-link" th:if="${!loggedIn}" th:href="@{/register}">
+            Đăng ký
+        </a>
+
+        <span class="nav-link" th:if="${loggedIn}"
+              th:text="${currentUser}">
+        </span>
+
+        <form th:if="${loggedIn}" th:action="@{/api/v1/auth/logout}"
+              method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}"
+                   th:value="${_csrf.token}">
+            <button class="nav-link logout-link" type="submit">
+                Đăng xuất
+            </button>
+        </form>
+    </nav>
+</aside>
+
+<header class="topbar" th:fragment="topbar">
+    <span class="topbar-title">Match center <span aria-hidden="true">/</span> Việt Nam</span>
+    <span class="topbar-account" th:if="${loggedIn}"
+          th:text="${currentUser}"></span>
+    <span class="topbar-account" th:unless="${loggedIn}">
+        FOOTBALL IQ
+    </span>
+</header>
+
+<footer class="app-footer" th:fragment="footer">
+    FOOTBALL IQ · Football information platform
+</footer>
+
+</body>
+</html>

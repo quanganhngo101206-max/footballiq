@@ -1,0 +1,142 @@
+
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trận đấu | FOOTBALL IQ</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+
+<div class="app-layout">
+
+    <aside th:replace="~{fragments/layout :: sidebar}"></aside>
+
+    <div class="main-area">
+
+        <header th:replace="~{fragments/layout :: topbar}"></header>
+
+        <main class="page-content">
+
+            <div class="page-heading">
+                <p class="eyebrow">FIXTURES & RESULTS</p>
+                <h2>Lịch thi đấu</h2>
+                <p>Lịch thi đấu, kết quả và tình trạng dữ liệu các trận đấu.</p>
+            </div>
+
+            <section class="section-panel matchday-panel">
+
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">FIXTURES & RESULTS</p>
+                        <h3>Trận đấu</h3>
+                    </div>
+                    <span class="topbar-title" th:text="${#lists.size(matches)} + ' trận'">0 trận</span>
+                </div>
+
+                <form class="match-filter-form matchday-filter" th:action="@{/matches}" method="get">
+                    <label for="competition">Giải đấu</label>
+                    <select id="competition" name="competitionId">
+                        <option value="">Tất cả giải đã đồng bộ</option>
+                        <option th:each="competition : ${competitionOptions}"
+                                th:value="${competition.key}"
+                                th:selected="${selectedCompetitionId != null and competition.key == selectedCompetitionId}"
+                                th:text="${competition.value}">
+                        </option>
+                    </select>
+                    <label for="competition-season">Mùa giải</label>
+                    <select id="competition-season" name="competitionSeasonId">
+                        <option value="">Tất cả mùa đã đồng bộ</option>
+                        <option th:each="season : ${competitionSeasons}"
+                                th:value="${season.id}"
+                                th:attr="data-competition-id=${season.competitionId}"
+                                th:selected="${selectedCompetitionSeasonId != null
+                                    and season.id == selectedCompetitionSeasonId}"
+                                th:text="${season.season}">
+                        </option>
+                    </select>
+                    <label for="match-date">Lọc theo ngày</label>
+                    <input id="match-date"
+                           name="date"
+                           type="date"
+                           th:value="${selectedDate}">
+                    <button type="submit">Lọc</button>
+                    <a class="button button-quiet" th:href="@{/matches}">Xóa lọc</a>
+                </form>
+
+                <div th:if="${#lists.isEmpty(matches)}" class="message">
+                    Không có trận phù hợp trong dữ liệu đã đồng bộ. Nếu đây là giải/mùa mới,
+                    Admin cần bật đồng bộ trước.
+                </div>
+
+                <nav class="matchday-nav matchday-nav-compact" aria-label="Điều hướng ngày thi đấu">
+                    <a class="matchday-arrow"
+                       th:if="${selectedDate != null}"
+                       th:href="@{/matches(date=${selectedDate.minusDays(1)},
+                           competitionSeasonId=${selectedCompetitionSeasonId},
+                           competitionId=${selectedCompetitionId})}"
+                       aria-label="Ngày trước">‹</a>
+                    <div class="matchday-current" th:if="${selectedDate != null}">
+                        <span>Ngày đang xem</span>
+                        <strong th:text="${#temporals.format(selectedDate, 'dd MMMM yyyy')}">25 tháng 11</strong>
+                    </div>
+                    <a class="matchday-arrow"
+                       th:if="${selectedDate != null}"
+                       th:href="@{/matches(date=${selectedDate.plusDays(1)},
+                           competitionSeasonId=${selectedCompetitionSeasonId},
+                           competitionId=${selectedCompetitionId})}"
+                       aria-label="Ngày tiếp theo">›</a>
+                    <a class="matchday-today"
+                       th:href="@{/matches(date=${today},
+                           competitionSeasonId=${selectedCompetitionSeasonId},
+                           competitionId=${selectedCompetitionId})}">Hôm nay</a>
+                </nav>
+
+                <th:block th:unless="${#lists.isEmpty(matches)}">
+                    <div th:replace="~{fragments/match-list :: matchDays(${matchDays})}"></div>
+                </th:block>
+
+            </section>
+
+        </main>
+
+        <footer th:replace="~{fragments/layout :: footer}"></footer>
+
+    </div>
+</div>
+
+<script>
+(() => {
+  const competition = document.getElementById('competition');
+  const season = document.getElementById('competition-season');
+  if (!competition || !season) return;
+
+  const filterSeasons = () => {
+    const selectedCompetition = competition.value;
+    let firstVisibleValue = '';
+    Array.from(season.options).forEach((option, index) => {
+      if (index === 0) {
+        option.hidden = false;
+        return;
+      }
+      option.hidden = selectedCompetition
+        ? option.dataset.competitionId !== selectedCompetition
+        : false;
+      if (!option.hidden && !firstVisibleValue) firstVisibleValue = option.value;
+    });
+    if (selectedCompetition && season.selectedOptions[0]?.hidden) {
+      season.value = firstVisibleValue;
+    }
+  };
+
+  const selected = season.selectedOptions[0];
+  if (selected?.dataset.competitionId) {
+    competition.value = selected.dataset.competitionId;
+  }
+  filterSeasons();
+  competition.addEventListener('change', filterSeasons);
+})();
+</script>
+</body>
+</html>

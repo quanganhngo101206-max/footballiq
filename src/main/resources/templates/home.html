@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trang chủ | FOOTBALL IQ</title>
+
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+
+<body>
+
+<div class="app-layout">
+
+    <aside th:replace="~{fragments/layout :: sidebar}"></aside>
+
+    <div class="main-area">
+
+        <header th:replace="~{fragments/layout :: topbar}"></header>
+
+        <main class="page-content">
+
+            <div class="page-heading">
+                <p class="eyebrow">FOOTBALL IQ · MATCH CENTER</p>
+                <h2>Bóng đá, rõ ràng hơn.</h2>
+                <p>Theo dõi lịch thi đấu và kết quả từ các giải đấu đã đồng bộ.</p>
+            </div>
+
+            <section class="dashboard-hero">
+                <div>
+                    <p class="eyebrow">MATCHDAY OVERVIEW</p>
+                    <h3>Trận đấu theo dõi</h3>
+                    <p>Chọn giải / mùa hoặc xem toàn bộ dữ liệu đã có.</p>
+                </div>
+                <form class="match-filter-form hero-filter" th:action="@{/}" method="get">
+                    <input type="hidden" name="date" th:value="${selectedDate}">
+                    <label for="home-competition">Giải đấu</label>
+                    <select id="home-competition" name="competitionId">
+                        <option value="">Tất cả giải đã đồng bộ</option>
+                        <option th:each="competition : ${competitionOptions}"
+                                th:value="${competition.key}"
+                                th:selected="${selectedCompetitionId != null and competition.key == selectedCompetitionId}"
+                                th:text="${competition.value}">
+                        </option>
+                    </select>
+                    <label for="home-competition-season">Mùa giải</label>
+                    <select id="home-competition-season" name="competitionSeasonId">
+                        <option value="">Tất cả mùa đã đồng bộ</option>
+                        <option th:each="season : ${competitionSeasons}"
+                                th:value="${season.id}"
+                                th:attr="data-competition-id=${season.competitionId}"
+                                th:selected="${selectedCompetitionSeasonId != null
+                                    and season.id == selectedCompetitionSeasonId}"
+                                th:text="${season.season}">
+                        </option>
+                    </select>
+                    <button class="button button-primary" type="submit">Xem trận</button>
+                </form>
+            </section>
+
+            <section class="section-panel matchday-panel">
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">FIXTURES & RESULTS</p>
+                        <h3>Lịch bóng đá</h3>
+                    </div>
+                    <a class="button button-quiet" th:href="@{/matches}">Tất cả trận đấu <span aria-hidden="true">→</span></a>
+                </div>
+
+                <nav class="matchday-nav" aria-label="Chọn ngày thi đấu">
+                    <a class="matchday-arrow"
+                       th:href="@{/(date=${selectedDate.minusDays(1)},
+                           competitionSeasonId=${selectedCompetitionSeasonId},
+                           competitionId=${selectedCompetitionId})}"
+                       aria-label="Ngày trước">‹</a>
+                    <div class="matchday-current">
+                        <span>Trận đấu ngày</span>
+                        <strong th:text="${#temporals.format(selectedDate, 'dd MMMM yyyy')}">25 tháng 11</strong>
+                    </div>
+                    <a class="matchday-arrow"
+                       th:href="@{/(date=${selectedDate.plusDays(1)},
+                           competitionSeasonId=${selectedCompetitionSeasonId},
+                           competitionId=${selectedCompetitionId})}"
+                       aria-label="Ngày tiếp theo">›</a>
+                    <a class="matchday-today"
+                       th:href="@{/(date=${today},
+                           competitionSeasonId=${selectedCompetitionSeasonId},
+                           competitionId=${selectedCompetitionId})}">Hôm nay</a>
+                </nav>
+
+                <div th:if="${home.fixtures.status == 'FAILED'}" class="message error">
+                    Không thể tải dữ liệu trận đấu. Vui lòng thử lại sau.
+                </div>
+                <div th:if="${home.fixtures.status == 'EMPTY'}" class="message">
+                    Không có trận đấu trong ngày này. Hãy chọn ngày khác hoặc điều chỉnh bộ lọc.
+                </div>
+                <th:block th:if="${home.fixtures.status == 'SUCCESS'}">
+                    <div th:replace="~{fragments/match-list :: matchDays(${matchDays})}"></div>
+                </th:block>
+            </section>
+
+        </main>
+
+        <footer th:replace="~{fragments/layout :: footer}"></footer>
+
+    </div>
+</div>
+
+<script>
+(() => {
+  const competition = document.getElementById('home-competition');
+  const season = document.getElementById('home-competition-season');
+  if (!competition || !season) return;
+
+  const filterSeasons = () => {
+    const selectedCompetition = competition.value;
+    let firstVisibleValue = '';
+    Array.from(season.options).forEach((option, index) => {
+      if (index === 0) {
+        option.hidden = false;
+        return;
+      }
+      option.hidden = selectedCompetition
+        ? option.dataset.competitionId !== selectedCompetition
+        : false;
+      if (!option.hidden && !firstVisibleValue) firstVisibleValue = option.value;
+    });
+    if (selectedCompetition && season.selectedOptions[0]?.hidden) {
+      season.value = firstVisibleValue;
+    }
+  };
+
+  const selected = season.selectedOptions[0];
+  if (selected?.dataset.competitionId) {
+    competition.value = selected.dataset.competitionId;
+  }
+  filterSeasons();
+  competition.addEventListener('change', filterSeasons);
+})();
+</script>
+</body>
+</html>

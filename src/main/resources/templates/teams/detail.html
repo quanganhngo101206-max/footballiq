@@ -1,0 +1,225 @@
+
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hồ sơ đội bóng | FOOTBALL IQ</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <style>
+        .team-hero {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .team-hero h2 {
+            margin: 0 0 8px;
+            font-size: 28px;
+        }
+
+        .team-hero p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .follow-button {
+            padding: 11px 18px;
+            border: 0;
+            border-radius: 8px;
+            background: var(--green);
+            color: white;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .follow-button:hover {
+            background: var(--green-dark);
+        }
+
+        .unfollow-button {
+            padding: 10px 17px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: white;
+            color: var(--text);
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .unfollow-button:hover {
+            background: #f5f7f6;
+        }
+
+        .team-match-table {
+            overflow-x: auto;
+        }
+
+        .success-message {
+            margin-bottom: 20px;
+            padding: 13px 16px;
+            border-radius: 8px;
+            background: var(--green-light);
+            color: var(--green);
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-layout">
+
+    <aside th:replace="~{fragments/layout :: sidebar}"></aside>
+
+    <div class="main-area">
+
+        <header th:replace="~{fragments/layout :: topbar}"></header>
+
+        <main class="page-content">
+
+            <a class="back-link" th:href="@{/teams}">
+                ← Danh sách đội bóng
+            </a>
+
+            <div th:if="${successMessage}"
+                 class="success-message"
+                 th:text="${successMessage}">
+            </div>
+
+            <section class="section-panel team-hero">
+
+                <div>
+                    <h2 th:text="${team.name}"></h2>
+                    <p>Hồ sơ đội bóng</p>
+                </div>
+
+                <div th:if="${loggedIn}">
+                    <form th:if="${followed}"
+                          th:action="@{/teams/{id}/unfollow(id=${team.id})}"
+                          method="post">
+
+                        <input type="hidden"
+                               th:name="${_csrf.parameterName}"
+                               th:value="${_csrf.token}">
+
+                        <button type="submit" class="unfollow-button">
+                            ✓ Đang theo dõi
+                        </button>
+                    </form>
+
+                    <form th:unless="${followed}"
+                          th:action="@{/teams/{id}/follow(id=${team.id})}"
+                          method="post">
+
+                        <input type="hidden"
+                               th:name="${_csrf.parameterName}"
+                               th:value="${_csrf.token}">
+
+                        <button type="submit" class="follow-button">
+                            + Theo dõi đội bóng
+                        </button>
+                    </form>
+                </div>
+
+                <div th:unless="${loggedIn}" class="message">
+                    Đăng nhập để theo dõi đội bóng.
+                </div>
+
+            </section>
+
+            <section class="section-panel">
+
+                <div class="section-heading">
+                    <h3>Các trận đấu gần đây</h3>
+                </div>
+
+                <div th:if="${team.recentMatchesStatus == 'FAILED'}"
+                     class="message error"
+                     th:text="${team.recentMatchesMessage}">
+                </div>
+
+                <div th:if="${team.recentMatchesStatus == 'EMPTY'}"
+                     class="message"
+                     th:text="${team.recentMatchesMessage}">
+                </div>
+
+                <div class="team-match-table"
+                     th:if="${team.recentMatchesStatus == 'SUCCESS'}">
+
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Thời gian</th>
+                            <th>Đội nhà</th>
+                            <th>Tỷ số</th>
+                            <th>Đội khách</th>
+                            <th>Trạng thái</th>
+                            <th></th>
+                        </tr>
+                        </thead>
+
+                        <tbody>
+                        <tr th:each="match : ${team.recentMatches}">
+
+                            <td>
+                                <span th:if="${match.matchTimeKnown}"
+                                      th:text="${#temporals.format(
+                                          match.matchTime, 'dd/MM/yyyy HH:mm'
+                                      )}"></span>
+                                <span th:unless="${match.matchTimeKnown}"
+                                      th:text="${#temporals.format(
+                                          match.matchTime, 'dd/MM/yyyy'
+                                      ) + ' (chưa rõ giờ)'}"></span>
+                            </td>
+
+                            <td th:text="${match.homeTeam}"></td>
+
+                            <td class="score">
+                                <span th:if="${match.homeScore != null and match.awayScore != null}">
+                                    <span th:text="${match.homeScore}"></span>
+                                    -
+                                    <span th:text="${match.awayScore}"></span>
+                                </span>
+                                <span th:unless="${match.homeScore != null and match.awayScore != null}">
+                                    VS
+                                </span>
+                            </td>
+
+                            <td th:text="${match.awayTeam}"></td>
+
+                            <td>
+                                <span class="status"
+                                      th:classappend="${match.status == 'LIVE'} ? ' status-live' :
+                                        (${match.status == 'FINISHED'} ? ' status-finished' :
+                                        (${match.status == 'NOT_STARTED'} ? ' status-upcoming' : ' status-other'))"
+                                      th:text="${match.status}">
+                                </span>
+                            </td>
+
+                            <td>
+                                <a class="detail-link"
+                                   th:href="@{/matches/{id}(id=${match.id})}">
+                                    Chi tiết →
+                                </a>
+                            </td>
+
+                        </tr>
+                        </tbody>
+                    </table>
+
+                </div>
+
+            </section>
+
+        </main>
+
+        <footer th:replace="~{fragments/layout :: footer}"></footer>
+
+    </div>
+</div>
+
+</body>
+</html>

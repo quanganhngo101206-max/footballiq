@@ -1,0 +1,46 @@
+
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng ký | FOOTBALL IQ</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="auth-page">
+
+<main class="auth-card">
+    <a class="auth-brand" th:href="@{/}">FOOTBALL IQ</a>
+    <h1>Tạo tài khoản</h1>
+    <p class="auth-description">Đăng ký tài khoản để theo dõi đội bóng yêu thích.</p>
+
+    <div class="message error" th:if="${errorMessage}"
+         th:text="${errorMessage}"></div>
+
+    <form th:action="@{/register}" th:object="${form}" method="post">
+        <input type="hidden" th:name="${_csrf.parameterName}"
+               th:value="${_csrf.token}">
+
+        <label for="email">Email</label>
+        <input id="email" type="email" th:field="*{email}"
+               placeholder="name@example.com" autocomplete="email" required>
+        <small class="field-error" th:errors="*{email}"></small>
+
+        <label for="password">Mật khẩu</label>
+        <input id="password" type="password" th:field="*{password}"
+               placeholder="Tối thiểu 8 ký tự" autocomplete="new-password" required>
+        <small class="field-error" th:errors="*{password}"></small>
+
+        <button class="auth-button" type="submit">Tạo tài khoản</button>
+    </form>
+
+    <p class="auth-switch">
+        Đã có tài khoản?
+        <a th:href="@{/login}">Đăng nhập</a>
+    </p>
+
+    <a class="auth-home-link" th:href="@{/}">Quay lại trang chủ</a>
+</main>
+
+</body>
+</html>
