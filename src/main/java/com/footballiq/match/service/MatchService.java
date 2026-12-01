@@ -122,6 +122,36 @@ public class MatchService {
     }
 
     @Transactional(readOnly = true)
+    public List<MatchListResponse> getHomeMatches(
+            Long competitionSeasonId,
+            Long competitionId,
+            ZoneId timezone
+    ) {
+        Objects.requireNonNull(timezone, "timezone is required");
+
+        List<Match> matches;
+        if (competitionSeasonId != null && competitionId != null) {
+            matches = matchRepository
+                    .findAllByCompetitionSeason_IdAndCompetitionSeason_Competition_IdOrderByMatchTimeAsc(
+                            competitionSeasonId,
+                            competitionId
+                    );
+        } else if (competitionSeasonId != null) {
+            matches = matchRepository.findAllByCompetitionSeason_IdOrderByMatchTimeAsc(
+                    competitionSeasonId
+            );
+        } else if (competitionId != null) {
+            matches = matchRepository.findAllByCompetitionSeason_Competition_IdOrderByMatchTimeAsc(
+                    competitionId
+            );
+        } else {
+            matches = matchRepository.findAllByOrderByMatchTimeAsc();
+        }
+
+        return toMatchListResponses(matches, timezone);
+    }
+
+    @Transactional(readOnly = true)
     public MatchAnalysisData getAnalysisData(Long matchId) {
         Match match = matchRepository.findById(matchId)
                 .orElseThrow(() -> new ResourceNotFoundException(

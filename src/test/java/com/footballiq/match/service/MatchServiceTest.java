@@ -151,6 +151,81 @@ class MatchServiceTest {
     }
 
     @Test
+    void getHomeMatches_shouldLoadAllMatchesWhenNoFiltersAreProvided() {
+        MatchRepository matchRepository = mock(MatchRepository.class);
+        MatchService matchService = new MatchService(
+                matchRepository,
+                mock(SyncRunRepository.class),
+                new MatchFreshnessEvaluator(120),
+                Clock.fixed(Instant.parse("2026-11-23T00:00:00Z"), ZoneId.of("UTC"))
+        );
+        when(matchRepository.findAllByOrderByMatchTimeAsc()).thenReturn(List.of());
+
+        assertEquals(0, matchService.getHomeMatches(null, null, VIETNAM_ZONE).size());
+
+        verify(matchRepository).findAllByOrderByMatchTimeAsc();
+    }
+
+    @Test
+    void getHomeMatches_shouldFilterByCompetitionSeasonOnly() {
+        MatchRepository matchRepository = mock(MatchRepository.class);
+        MatchService matchService = new MatchService(
+                matchRepository,
+                mock(SyncRunRepository.class),
+                new MatchFreshnessEvaluator(120),
+                Clock.fixed(Instant.parse("2026-11-23T00:00:00Z"), ZoneId.of("UTC"))
+        );
+        when(matchRepository.findAllByCompetitionSeason_IdOrderByMatchTimeAsc(42L))
+                .thenReturn(List.of());
+
+        assertEquals(0, matchService.getHomeMatches(42L, null, VIETNAM_ZONE).size());
+
+        verify(matchRepository).findAllByCompetitionSeason_IdOrderByMatchTimeAsc(42L);
+    }
+
+    @Test
+    void getHomeMatches_shouldFilterByCompetitionOnly() {
+        MatchRepository matchRepository = mock(MatchRepository.class);
+        MatchService matchService = new MatchService(
+                matchRepository,
+                mock(SyncRunRepository.class),
+                new MatchFreshnessEvaluator(120),
+                Clock.fixed(Instant.parse("2026-11-23T00:00:00Z"), ZoneId.of("UTC"))
+        );
+        when(matchRepository.findAllByCompetitionSeason_Competition_IdOrderByMatchTimeAsc(9L))
+                .thenReturn(List.of());
+
+        assertEquals(0, matchService.getHomeMatches(null, 9L, VIETNAM_ZONE).size());
+
+        verify(matchRepository).findAllByCompetitionSeason_Competition_IdOrderByMatchTimeAsc(9L);
+    }
+
+    @Test
+    void getHomeMatches_shouldIntersectSeasonAndCompetitionFilters() {
+        MatchRepository matchRepository = mock(MatchRepository.class);
+        MatchService matchService = new MatchService(
+                matchRepository,
+                mock(SyncRunRepository.class),
+                new MatchFreshnessEvaluator(120),
+                Clock.fixed(Instant.parse("2026-11-23T00:00:00Z"), ZoneId.of("UTC"))
+        );
+        when(matchRepository
+                .findAllByCompetitionSeason_IdAndCompetitionSeason_Competition_IdOrderByMatchTimeAsc(
+                        42L,
+                        9L
+                ))
+                .thenReturn(List.of());
+
+        assertEquals(0, matchService.getHomeMatches(42L, 9L, VIETNAM_ZONE).size());
+
+        verify(matchRepository)
+                .findAllByCompetitionSeason_IdAndCompetitionSeason_Competition_IdOrderByMatchTimeAsc(
+                        42L,
+                        9L
+                );
+    }
+
+    @Test
     void getMatches_shouldMarkDataStaleImmediatelyAfterLatestSyncFails() {
         MatchRepository matchRepository = mock(MatchRepository.class);
         SyncRunRepository syncRunRepository = mock(SyncRunRepository.class);
